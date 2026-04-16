@@ -204,7 +204,48 @@ function createTabItem(tab) {
   el.addEventListener('pointerleave', () => clearTimeout(state.longPressTimer));
   el.addEventListener('pointercancel', () => clearTimeout(state.longPressTimer));
 
+  // Checkbox interactions...
   return el;
+}
+
+/* ═══════════════════════════════════════════════════
+   AI Formatting and Merging Logic
+   ═══════════════════════════════════════════════════ */
+async function triggerAutoGroup() {
+  const btn = document.getElementById('btnAutoGroup');
+  const icon = btn.innerHTML;
+  btn.innerHTML = '<span class="spinner"></span>';
+  btn.disabled = true;
+  showToast('Generating AI Groups... this may take a few seconds.');
+  
+  try {
+    const res = await msg('autoGroupTabs');
+    if (res.error) throw new Error(res.error);
+    showToast(`AI Grouping Complete! Created ${res.count} groups.`);
+    await loadData();
+    renderTabs();
+  } catch (err) {
+    showToast(`Failed: ${err.message}`, true);
+  } finally {
+    btn.innerHTML = icon;
+    btn.disabled = false;
+  }
+}
+
+async function triggerMergeRaindrop() {
+  closeAllOverlays();
+  showConfirm('Merge all tab groups to corresponding Raindrop folders? (This attempts to match by name, creating new ones if needed, and ignores duplicates).', async () => {
+    showToast('Merging... Please wait.');
+    try {
+      const res = await msg('mergeGroupsWithRaindrop');
+      if (res.error) throw new Error(res.error);
+      showToast(`Successfully merged ${res.count} groups to Raindrop!`);
+      await loadData();
+      renderTabs();
+    } catch (err) {
+      showToast(`Merge Failed: ${err.message}`, true);
+    }
+  });
 }
 
 function onTabClick(tab, el) {
@@ -499,55 +540,14 @@ async function saveGroup() {
 }
 
 /* ═══════════════════════════════════════════════════
-   Settings Modal (Raindrop API)
+   Settings Modal (Raindrop API & AI)
    ═══════════════════════════════════════════════════ */
 function openSettingsModal() {
-  const modal = document.getElementById('settingsModal');
-  const input = document.getElementById('raindropTokenInput');
-  const statusEl = document.getElementById('apiStatusMessage');
-
-  input.value = state.settings.raindropApiKey || '';
-  statusEl.classList.add('hidden');
-  statusEl.className = 'status-msg hidden';
-  
-  modal.classList.remove('hidden');
-}
-
-async function testApiKey() {
-  const input = document.getElementById('raindropTokenInput');
-  const statusEl = document.getElementById('apiStatusMessage');
-  const token = input.value.trim();
-  
-  if (!token) {
-    statusEl.textContent = 'Please enter a token first.';
-    statusEl.className = 'status-msg error';
-    statusEl.classList.remove('hidden');
-    return;
+  if (chrome.runtime.openOptionsPage) {
+    chrome.runtime.openOptionsPage();
+  } else {
+    window.open(chrome.runtime.getURL('options/options.html'));
   }
-
-  // Temporarily save to test
-  await msg('updateSettings', { updates: { raindropApiKey: token } });
-  
-  try {
-    const user = await msg('checkRaindropAuth');
-    statusEl.textContent = `Connected! Logged in as ${user.fullName || user.name}`;
-    statusEl.className = 'status-msg success';
-    statusEl.classList.remove('hidden');
-    // Refresh data in background
-    if (state.activePanel === 'bookmarksPanel') renderBookmarkTree();
-  } catch (err) {
-    statusEl.textContent = `Error: Invalid token or network issue.`;
-    statusEl.className = 'status-msg error';
-    statusEl.classList.remove('hidden');
-  }
-}
-
-async function saveSettingsAction() {
-  const token = document.getElementById('raindropTokenInput').value.trim();
-  state.settings = await msg('updateSettings', { updates: { raindropApiKey: token } });
-  closeModal(document.getElementById('settingsModal'));
-  showToast('Settings saved');
-  if (state.activePanel === 'bookmarksPanel') renderBookmarkTree();
 }
 
 /* ═══════════════════════════════════════════════════
@@ -1187,26 +1187,12 @@ function bindEvents() {
     openSettingsModal();
   });
 
-  // Settings modal
-  document.getElementById('btnTestApi').addEventListener('click', testApiKey);
-  document.getElementById('btnSaveSettings').addEventListener('click', saveSettingsAction);
-  document.querySelector('#settingsModal .modal-close').addEventListener('click', () => {
-    closeModal(document.getElementById('settingsModal'));
-  });
-  document.querySelector('#settingsModal .modal-backdrop').addEventListener('click', () => {
-    closeModal(document.getElementById('settingsModal'));
-  });
+  // Settings / Options
   document.getElementById('btnBookmarkOpenSettings').addEventListener('click', openSettingsModal);
 
   // Sync button
-  document.getElementById('btnRefreshCollections').addEventListener('click', async (e) => {
-    const btn = e.currentTarget;
-    const originHTML = btn.innerHTML;
-    btn.innerHTML = 'Syncing...';
-    btn.disabled = true;
-    await renderBookmarkTree(true);
-    btn.innerHTML = originHTML;
-    btn.disabled = false;
+  document.getElementById('btnRefreshCollections').addEventListener('click', () => {
+    renderBookmarkTree(true);
   });
 
   // Source select

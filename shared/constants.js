@@ -20,6 +20,18 @@ export const DEFAULT_SETTINGS = {
   snapshotOnExit: false,
   raindropApiKey: '',          // Raindrop.io Test Token
   defaultCollectionId: null,   // Default collection ID for quick saves
+  
+  // AI Tab Grouping Settings
+  aiProvider: 'openai',        // 'openai' | 'ollama'
+  openaiApiKey: '',
+  openaiEndpoint: 'https://api.openai.com/v1',
+  openaiModel: 'gpt-4o-mini',
+  ollamaEndpoint: 'http://localhost:11434',
+  ollamaModel: 'llama3',
+  aiConsiderRaindrop: true,    // Use raindrop folders as prompt hints
+
+  // Merging Settings
+  deleteLocalOnMerge: false,   // Delete local groups after saving to Raindrop
 };
 
 export const STORAGE_KEYS = {

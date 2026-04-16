@@ -9,19 +9,23 @@ const DIST_DIR = './dist';
 const jsFiles = [
     'background.js',
     'popup/popup.js',
+    'options/options.js',
     'shared/constants.js',
     'shared/raindrop.js',
-    'shared/storage.js'
+    'shared/storage.js',
+    'shared/ai.js'
 ];
 
 const htmlFiles = [
     'popup/popup.html',
+    'options/options.html',
     'suspended.html',
     'data_management.html'
 ];
 
 const cssFiles = [
-    'popup/popup.css'
+    'popup/popup.css',
+    'options/options.css'
 ];
 
 async function build() {

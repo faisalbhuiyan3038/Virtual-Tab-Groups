@@ -1,6 +1,6 @@
 {
-  "name": "the-tab-suspender",
-  "version": "1.7",
+  "name": "virtual-tab-groups",
+  "version": "1.0.2",
   "scripts": {
     "build": "node build.js",
     "extract-strings": "node extract-strings.js",

@@ -21,6 +21,7 @@ import {
 } from './shared/storage.js';
 
 import * as Raindrop from './shared/raindrop.js';
+import { generateGroupings, testAiConnection } from './shared/ai.js';
 
 /* ─── Initialization ─── */
 
@@ -203,6 +204,16 @@ async function restoreSnapshot(snapshotId) {
 /* ─── Message handler ─── */
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.action === 'autoGroupTabs') {
+    handleAutoGroupTabs().then(sendResponse).catch(err => sendResponse({ error: err.message }));
+    return true;
+  }
+
+  if (message.action === 'testAiConnection') {
+    testAiConnection().then(sendResponse).catch(err => sendResponse({ error: err.message }));
+    return true;
+  }
+
   handleMessage(message).then(sendResponse).catch(err => {
     console.error('[VTG] Message handler error:', err);
     sendResponse({ error: err.message });
@@ -251,6 +262,13 @@ async function handleMessage(msg) {
       const tabs = await chrome.tabs.query({});
       return getUngroupedTabIds(tabs.map(t => t.id));
     }
+
+    /* ── AI Features ── */
+    case 'autoGroupTabs':
+      return handleAutoGroupTabs();
+
+    case 'mergeGroupsWithRaindrop':
+      return handleMergeWithRaindrop();
 
     /* ── Bookmarks (Raindrop) ── */
     case 'saveToBookmarks':
@@ -310,4 +328,115 @@ async function handleMessage(msg) {
     default:
       return { error: `Unknown action: ${msg.action}` };
   }
+}
+
+/* ─── AI Feature Handlers ─── */
+
+async function handleAutoGroupTabs() {
+  const tabs = await chrome.tabs.query({});
+  const settings = await getSettings();
+  
+  let raindropFolders = [];
+  if (settings.aiConsiderRaindrop && settings.raindropApiKey) {
+    try {
+      const tree = await getFullCollectionTree(false);
+      if (!tree.error) {
+        // Flatten the tree into a list of name/id objects
+        const flatten = (nodes) => {
+          let list = [];
+          for (const n of nodes) {
+            list.push({ id: n.id, title: n.title });
+            if (n.children) list.push(...flatten(n.children));
+          }
+          return list;
+        };
+        raindropFolders = flatten(tree);
+      }
+    } catch (err) {
+      console.warn('Failed to fetch Raindrop folders for AI grouping context:', err);
+    }
+  }
+
+  const generatedCategories = await generateGroupings(tabs, settings, raindropFolders);
+
+  if (!generatedCategories || generatedCategories.length === 0) {
+    return { success: true, count: 0 };
+  }
+
+  // Create groups based on returned JSON
+  for (const cat of generatedCategories) {
+    if (cat.tabIds && cat.tabIds.length > 0) {
+      // Validate tabIds against actual active tab ids 
+      const activeIds = cat.tabIds.filter(id => tabs.some(t => t.id === id));
+      if (activeIds.length > 0) {
+        await createGroup(cat.name, cat.color || 'slate', activeIds);
+      }
+    }
+  }
+
+  return { success: true, count: generatedCategories.length };
+}
+
+async function handleMergeWithRaindrop() {
+  const settings = await getSettings();
+  if (!settings.raindropApiKey) {
+    throw new Error('Raindrop API key is required');
+  }
+
+  const groups = await getGroups();
+  if (groups.length === 0) {
+    return { success: false, error: 'No virtual tab groups to merge' };
+  }
+
+  const tabs = await chrome.tabs.query({});
+  
+  // Get existing raindrop collections
+  const tree = await getFullCollectionTree(true);
+  if (tree.error) {
+    throw new Error(tree.error === 'NO_API_KEY' ? 'Invalid API Key' : tree.error);
+  }
+
+  const flatten = (nodes) => {
+    let list = [];
+    for (const n of nodes) {
+      list.push({ id: n.id || n._id, title: n.title, children: n.children });
+      if (n.children) list.push(...flatten(n.children));
+    }
+    return list;
+  };
+  const flatCollections = flatten(tree);
+  
+  for (const group of groups) {
+    const groupTabs = group.tabIds.map(id => tabs.find(t => t.id === id)).filter(Boolean);
+    if (groupTabs.length === 0) continue;
+
+    let targetCollectionId = null;
+    const existingCollection = flatCollections.find(c => c.title.toLowerCase() === group.name.toLowerCase());
+    
+    if (existingCollection) {
+      targetCollectionId = existingCollection.id;
+    } else {
+      // Create new
+      const newCol = await Raindrop.createCollection(group.name);
+      targetCollectionId = newCol._id;
+    }
+
+    // Deduplicate logic
+    const existingRaindrops = await Raindrop.getBookmarks(targetCollectionId);
+    const existingUrls = new Set(existingRaindrops.map(r => r.link));
+    
+    const newTabsToSave = groupTabs.filter(t => !existingUrls.has(t.url));
+
+    if (newTabsToSave.length > 0) {
+      await saveTabsToRaindrop(newTabsToSave, targetCollectionId, { closeTabs: false });
+    }
+  }
+
+  if (settings.deleteLocalOnMerge) {
+    for (const group of groups) {
+      await deleteGroup(group.id);
+    }
+  }
+
+  return { success: true, count: groups.length };
 }
