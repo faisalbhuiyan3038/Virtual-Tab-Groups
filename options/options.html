@@ -71,6 +71,21 @@
       </div>
     </div>
 
+    <div class="card">
+      <div class="card-header">
+        <h2>Backup</h2>
+      </div>
+      <div class="card-body">
+        <p class="help-text" style="margin-top:0;">Export and import all extension data, including settings, API tokens, AI endpoints, snapshots, saved groups, and current virtual groups.</p>
+        <div class="backup-actions">
+          <button id="btnExportData" class="secondary-btn">Export Data</button>
+          <button id="btnImportData" class="secondary-btn">Import Data</button>
+        </div>
+        <input type="file" id="importFileInput" class="hidden" accept="application/json,.json" />
+        <div id="backupStatus" class="status-msg hidden"></div>
+      </div>
+    </div>
+
     <div class="actions">
       <button id="btnSaveSettings" class="primary-btn">Save Settings</button>
     </div>

@@ -13,12 +13,14 @@ const isFirefox = navigator.userAgent.includes('Firefox');
 const state = {
   tabs: [],
   groups: [],
+  savedGroups: [],
   settings: {},
   selectedTabIds: new Set(),
   selectionMode: false,
   activePanel: 'tabsPanel',
   searchQuery: '',
   collapsedGroups: new Set(),
+  expandedSavedGroups: new Set(),
   // Folder picker
   selectedFolderId: null,
   pendingBookmarkTabs: [],
@@ -47,6 +49,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   renderTabs();
   renderBookmarkTree();
   renderSnapshots();
+  renderSavedGroups();
   bindEvents();
   applyTheme();
 
@@ -58,13 +61,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 async function loadData() {
-  const [tabs, groups, settings] = await Promise.all([
+  const [tabs, groups, savedGroups, settings] = await Promise.all([
     msg('getTabs'),
     msg('getGroups'),
+    msg('getSavedGroups'),
     msg('getSettings'),
   ]);
   state.tabs = tabs || [];
   state.groups = (groups || []).sort((a, b) => a.order - b.order);
+  state.savedGroups = savedGroups || [];
   state.settings = settings || {};
 }
 
@@ -190,8 +195,15 @@ function createTabItem(tab) {
     </div>
   `;
 
+  const faviconImg = el.querySelector('.tab-favicon[data-fallback-hostname]');
+  if (faviconImg) {
+    faviconImg.addEventListener('error', () => {
+      faviconImg.outerHTML = getFaviconFallback(faviconImg.dataset.fallbackHostname || hostname);
+    }, { once: true });
+  }
+
   // Click handler
-  el.addEventListener('click', () => onTabClick(tab, el));
+  el.addEventListener('click', async () => onTabClick(tab, el));
 
   // Long-press for selection mode
   el.addEventListener('pointerdown', (e) => {
@@ -248,12 +260,14 @@ async function triggerMergeRaindrop() {
   });
 }
 
-function onTabClick(tab, el) {
+async function onTabClick(tab, el) {
   if (state.selectionMode) {
     toggleTabSelection(tab.id, el);
   } else {
     // Switch to this tab
-    msg('switchToTab', { tabId: tab.id, windowId: tab.windowId });
+    await msg('switchToTab', { tabId: tab.id, windowId: tab.windowId });
+    await loadData();
+    renderTabs();
   }
 }
 
@@ -379,6 +393,10 @@ function showGroupContextMenu(group, event) {
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg>
       Save to Raindrop
     </button>
+    <button class="menu-item" data-action="saveAndCloseGroup">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M9 11h6"/><path d="M12 8v6"/></svg>
+      Save and close group
+    </button>
     ${!isFirefox ? `<button class="menu-item" data-action="saveGroupLocal">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg>
       Save to Local Bookmarks
@@ -425,6 +443,19 @@ function showGroupContextMenu(group, event) {
         openFolderPicker(group.name, false, 'local');
         break;
       }
+      case 'saveAndCloseGroup':
+        showConfirm(`Save and close group "${group.name}"?`, async () => {
+          const result = await msg('saveGroupForLater', { groupId: group.id });
+          if (!result.success) {
+            showToast(result.error || 'Failed to save group', true);
+            return;
+          }
+          await loadData();
+          renderTabs();
+          renderSavedGroups();
+          showToast(`Saved "${group.name}" and closed ${result.closedCount} tabs`);
+        });
+        break;
       case 'selectGroupTabs':
         enterSelectionMode();
         for (const tabId of group.tabIds) state.selectedTabIds.add(tabId);
@@ -854,7 +885,7 @@ function renderBookmarkNodes(container, nodes, source) {
     // Is it a direct bookmark link? (Chrome native or Raindrop link)
     if (node.url || node.isLink) {
       el.innerHTML = `
-        <div class="bookmark-link" style="display:flex; align-items:center; cursor:pointer; padding:6px 0; color:var(--text-secondary); transition:color 0.2s;" onmouseover="this.style.color='var(--text-primary)'" onmouseout="this.style.color='var(--text-secondary)'">
+        <div class="bookmark-link">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="margin-right:8px; opacity: 0.7; flex-shrink:0;"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
           <span class="bm-title" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${escapeHtml(node.title || node.url)}">${escapeHtml(node.title || node.url)}</span>
         </div>
@@ -967,6 +998,119 @@ async function renderSnapshots() {
   }
 }
 
+async function renderSavedGroups() {
+  const container = document.getElementById('savedGroupList');
+  const emptyState = document.getElementById('savedGroupEmpty');
+
+  const savedGroups = await msg('getSavedGroups');
+  state.savedGroups = savedGroups || [];
+  container.innerHTML = '';
+
+  if (!savedGroups || savedGroups.length === 0) {
+    emptyState.classList.remove('hidden');
+    container.classList.add('hidden');
+    return;
+  }
+
+  emptyState.classList.add('hidden');
+  container.classList.remove('hidden');
+
+  for (const savedGroup of savedGroups) {
+    const item = document.createElement('div');
+    item.className = 'saved-group-item';
+    const date = new Date(savedGroup.savedAt || savedGroup.createdAt || Date.now());
+    const tabCount = savedGroup.tabs?.length || 0;
+    const isExpanded = state.expandedSavedGroups.has(savedGroup.id);
+    const savedTabs = savedGroup.tabs || [];
+
+    item.innerHTML = `
+      <div class="saved-group-row ${isExpanded ? 'expanded' : ''}">
+        <div class="snapshot-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        </div>
+        <div class="saved-group-info">
+          <div class="saved-group-name">${escapeHtml(savedGroup.name)}</div>
+          <div class="saved-group-meta">${tabCount} tabs · Saved ${formatDate(date)}</div>
+        </div>
+        <div class="saved-group-actions">
+          <button class="restore" title="Restore group">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+          </button>
+          <button class="delete" title="Delete saved group">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+          </button>
+          <svg class="saved-group-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </div>
+      </div>
+      <div class="saved-group-tabs ${isExpanded ? 'expanded' : ''}"></div>
+    `;
+
+    const row = item.querySelector('.saved-group-row');
+    const tabsContainer = item.querySelector('.saved-group-tabs');
+
+    row.addEventListener('click', () => {
+      if (state.expandedSavedGroups.has(savedGroup.id)) {
+        state.expandedSavedGroups.delete(savedGroup.id);
+      } else {
+        state.expandedSavedGroups.add(savedGroup.id);
+      }
+      renderSavedGroups();
+    });
+
+    if (isExpanded) {
+      for (const tab of savedTabs) {
+        const tabEl = document.createElement('button');
+        tabEl.className = 'saved-group-tab-link';
+        tabEl.type = 'button';
+        tabEl.innerHTML = `
+          <div class="saved-group-tab-title">${escapeHtml(tab.title || tab.url || 'Untitled')}</div>
+          <div class="saved-group-tab-url">${escapeHtml(getHostname(tab.url) || tab.url || '')}</div>
+        `;
+        tabEl.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          if (!tab.url) return;
+          await chrome.tabs.create({ url: tab.url, active: false });
+        });
+        tabsContainer.appendChild(tabEl);
+      }
+    }
+
+    item.querySelector('.restore').addEventListener('click', async (e) => {
+      e.stopPropagation();
+      showConfirm(`Restore saved group "${savedGroup.name}"? This will open ${tabCount} tabs.`, async () => {
+        const result = await msg('restoreSavedGroup', { savedGroupId: savedGroup.id });
+        if (result.success) {
+          await loadData();
+          switchPanel('tabsPanel');
+          renderTabs();
+          renderSavedGroups();
+          if (result.mergedIntoExisting && result.tabCount === 0) {
+            showToast(`Merged into existing "${savedGroup.name}" group`);
+          } else if (result.mergedIntoExisting) {
+            showToast(`Merged ${result.tabCount} tabs into "${savedGroup.name}"`);
+          } else {
+            showToast(`Restored ${result.tabCount} tabs`);
+          }
+        } else {
+          showToast(result.error || 'Failed to restore group');
+        }
+      });
+    });
+
+    item.querySelector('.delete').addEventListener('click', async (e) => {
+      e.stopPropagation();
+      showConfirm(`Delete saved group "${savedGroup.name}"?`, async () => {
+        await msg('deleteSavedGroup', { savedGroupId: savedGroup.id });
+        state.expandedSavedGroups.delete(savedGroup.id);
+        renderSavedGroups();
+        showToast('Saved group deleted');
+      });
+    });
+
+    container.appendChild(item);
+  }
+}
+
 async function takeSnapshotAction() {
   await msg('takeSnapshot', { name: `Snapshot ${new Date().toLocaleString()}` });
   renderSnapshots();
@@ -993,6 +1137,7 @@ function switchPanel(panelId) {
   // Refresh panel data if needed
   if (panelId === 'bookmarksPanel') renderBookmarkTree();
   if (panelId === 'snapshotsPanel') renderSnapshots();
+  if (panelId === 'savedGroupsPanel') renderSavedGroups();
 }
 
 /* ═══════════════════════════════════════════════════
@@ -1054,7 +1199,7 @@ function getHostname(url) {
 
 function getFaviconHtml(tab) {
   if (tab.favIconUrl && !tab.favIconUrl.startsWith('chrome://')) {
-    return `<img class="tab-favicon" src="${escapeHtml(tab.favIconUrl)}" alt="" loading="lazy" onerror="this.outerHTML=getFaviconFallback('${escapeHtml(getHostname(tab.url))}')" />`;
+    return `<img class="tab-favicon" src="${escapeHtml(tab.favIconUrl)}" alt="" loading="lazy" data-fallback-hostname="${escapeHtml(getHostname(tab.url))}" />`;
   }
   return getFaviconFallback(getHostname(tab.url));
 }
@@ -1063,9 +1208,6 @@ function getFaviconFallback(hostname) {
   const letter = (hostname?.[0] || '?').toUpperCase();
   return `<div class="tab-favicon fallback">${letter}</div>`;
 }
-
-// Make fallback accessible globally for onerror
-window.getFaviconFallback = getFaviconFallback;
 
 function formatDate(date) {
   const now = new Date();
@@ -1094,6 +1236,9 @@ function bindEvents() {
   document.querySelectorAll('.nav-tab').forEach(tab => {
     tab.addEventListener('click', () => switchPanel(tab.dataset.panel));
   });
+
+  // Top bar actions
+  document.getElementById('btnAutoGroup').addEventListener('click', triggerAutoGroup);
 
   // Search
   document.getElementById('btnSearch').addEventListener('click', () => {
@@ -1181,6 +1326,16 @@ function bindEvents() {
   document.getElementById('menuSnapshot').addEventListener('click', async () => {
     closeAllOverlays();
     await takeSnapshotAction();
+  });
+  document.getElementById('menuMergeRaindrop').addEventListener('click', triggerMergeRaindrop);
+  document.getElementById('menuUngroupAll').addEventListener('click', () => {
+    closeAllOverlays();
+    showConfirm('Ungroup all tabs? This removes every current group but leaves tabs open.', async () => {
+      await msg('ungroupAllTabs');
+      await loadData();
+      renderTabs();
+      showToast('All tabs are now ungrouped');
+    });
   });
   document.getElementById('menuSettings').addEventListener('click', () => {
     closeAllOverlays();

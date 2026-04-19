@@ -9,6 +9,7 @@ import {
   createGroup,
   updateGroup,
   deleteGroup,
+  deleteAllGroups,
   reorderGroups,
   assignTabsToGroup,
   removeTabFromGroups,
@@ -18,6 +19,9 @@ import {
   getSnapshots,
   createSnapshot,
   deleteSnapshot,
+  getSavedGroups,
+  createSavedGroup,
+  deleteSavedGroup,
 } from './shared/storage.js';
 
 import * as Raindrop from './shared/raindrop.js';
@@ -201,6 +205,97 @@ async function restoreSnapshot(snapshotId) {
   return { success: true, tabCount: Object.keys(tabIdMap).length };
 }
 
+/* ─── Saved group operations ─── */
+
+async function saveGroupForLater(groupId) {
+  const groups = await getGroups();
+  const group = groups.find(g => g.id === groupId);
+  if (!group) {
+    return { success: false, error: 'Group not found' };
+  }
+
+  const tabs = [];
+  for (const tabId of group.tabIds) {
+    try {
+      const tab = await chrome.tabs.get(tabId);
+      if (tab?.url) tabs.push(tab);
+    } catch (e) {
+      console.warn('[VTG] Failed to load tab for saved group:', tabId, e);
+    }
+  }
+
+  if (tabs.length === 0) {
+    await deleteGroup(groupId);
+    return { success: false, error: 'No live tabs found in this group' };
+  }
+
+  const savedGroup = await createSavedGroup(group, tabs);
+
+  const tabIds = tabs.map(t => t.id).filter(Boolean);
+  if (tabIds.length > 0) {
+    await chrome.tabs.remove(tabIds);
+  }
+  await deleteGroup(groupId);
+
+  return { success: true, savedGroup, closedCount: tabIds.length };
+}
+
+async function restoreSavedGroup(savedGroupId) {
+  const savedGroups = await getSavedGroups();
+  const savedGroup = savedGroups.find(g => g.id === savedGroupId);
+  if (!savedGroup) {
+    return { success: false, error: 'Saved group not found' };
+  }
+
+  const groups = await getGroups();
+  const existingGroup = groups.find(g => (g.name || '').trim().toLowerCase() === (savedGroup.name || '').trim().toLowerCase());
+  const existingTabs = [];
+  if (existingGroup) {
+    for (const tabId of existingGroup.tabIds) {
+      try {
+        const tab = await chrome.tabs.get(tabId);
+        if (tab?.id && tab?.url) existingTabs.push(tab);
+      } catch (e) {
+        console.warn('[VTG] Failed to load existing group tab during restore:', tabId, e);
+      }
+    }
+  }
+
+  const existingUrls = new Set(existingTabs.map(tab => tab.url).filter(Boolean));
+  const newTabIds = [];
+  for (const tab of savedGroup.tabs || []) {
+    if (!tab?.url) continue;
+    if (existingUrls.has(tab.url)) continue;
+    try {
+      const newTab = await chrome.tabs.create({
+        url: tab.url,
+        active: false,
+        pinned: Boolean(tab.pinned),
+      });
+      if (newTab?.id) newTabIds.push(newTab.id);
+    } catch (e) {
+      console.warn('[VTG] Failed to restore saved group tab:', tab.url, e);
+    }
+  }
+
+  if (newTabIds.length === 0) {
+    return { success: true, tabCount: 0, mergedIntoExisting: Boolean(existingGroup) };
+  }
+
+  if (existingGroup) {
+    await assignTabsToGroup(newTabIds, existingGroup.id);
+    await updateGroup(existingGroup.id, { color: savedGroup.color });
+  } else {
+    await createGroup(savedGroup.name, savedGroup.color, newTabIds);
+  }
+
+  return {
+    success: true,
+    tabCount: newTabIds.length,
+    mergedIntoExisting: Boolean(existingGroup),
+  };
+}
+
 /* ─── Message handler ─── */
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -248,6 +343,10 @@ async function handleMessage(msg) {
 
     case 'deleteGroup':
       await deleteGroup(msg.groupId);
+      return { success: true };
+
+    case 'ungroupAllTabs':
+      await deleteAllGroups();
       return { success: true };
 
     case 'reorderGroups':
@@ -316,6 +415,20 @@ async function handleMessage(msg) {
 
     case 'deleteSnapshot':
       await deleteSnapshot(msg.snapshotId);
+      return { success: true };
+
+    /* ── Saved groups ── */
+    case 'getSavedGroups':
+      return getSavedGroups();
+
+    case 'saveGroupForLater':
+      return saveGroupForLater(msg.groupId);
+
+    case 'restoreSavedGroup':
+      return restoreSavedGroup(msg.savedGroupId);
+
+    case 'deleteSavedGroup':
+      await deleteSavedGroup(msg.savedGroupId);
       return { success: true };
 
     /* ── Settings ── */

@@ -268,7 +268,7 @@ input {
   position: absolute;
   bottom: 0;
   left: 0;
-  width: calc(100% / 3);
+  width: calc(100% / 4);
   height: 2px;
   background: var(--accent);
   border-radius: var(--radius-full) var(--radius-full) 0 0;
@@ -821,6 +821,18 @@ input {
 .bookmark-node .bm-title { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bookmark-node .bm-url { font-size: 0.75rem; color: var(--text-tertiary); }
 
+.bookmark-link {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  padding: 6px 0;
+  color: var(--text-secondary);
+  transition: color var(--duration-fast) var(--ease-out);
+}
+.bookmark-link:hover {
+  color: var(--text-primary);
+}
+
 .bookmark-folder-actions {
   display: flex;
   gap: var(--space-xs);
@@ -851,6 +863,24 @@ input {
   transition: background var(--duration-fast), border-color var(--duration-fast);
 }
 .snapshot-item:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+.saved-group-item {
+  margin-bottom: var(--space-sm);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  transition: background var(--duration-fast), border-color var(--duration-fast);
+}
+.saved-group-item:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+.saved-group-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-md);
+  cursor: pointer;
+}
+.saved-group-row.expanded {
+  border-bottom: 1px solid var(--border);
+}
 .snapshot-icon {
   width: 36px;
   height: 36px;
@@ -865,6 +895,9 @@ input {
 .snapshot-info { flex: 1; min-width: 0; }
 .snapshot-name { font-weight: 600; font-size: 0.9rem; margin-bottom: 2px; }
 .snapshot-meta { font-size: 0.75rem; color: var(--text-tertiary); }
+.saved-group-info { flex: 1; min-width: 0; }
+.saved-group-name { font-weight: 600; font-size: 0.9rem; margin-bottom: 2px; }
+.saved-group-meta { font-size: 0.75rem; color: var(--text-tertiary); }
 .snapshot-actions {
   display: flex;
   gap: var(--space-xs);
@@ -881,6 +914,62 @@ input {
 }
 .snapshot-actions button:hover { background: var(--bg-active); color: var(--text-primary); }
 .snapshot-actions button.delete:hover { color: var(--danger); }
+.saved-group-actions {
+  display: flex;
+  gap: var(--space-xs);
+}
+.saved-group-actions button {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  color: var(--text-tertiary);
+  transition: all var(--duration-fast);
+}
+.saved-group-actions button:hover { background: var(--bg-active); color: var(--text-primary); }
+.saved-group-actions button.delete:hover { color: var(--danger); }
+.saved-group-chevron {
+  color: var(--text-tertiary);
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+.saved-group-row.expanded .saved-group-chevron {
+  transform: rotate(180deg);
+}
+.saved-group-tabs {
+  display: none;
+  padding: var(--space-xs) var(--space-sm) var(--space-sm);
+}
+.saved-group-tabs.expanded {
+  display: block;
+}
+.saved-group-tab-link {
+  width: 100%;
+  text-align: left;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+.saved-group-tab-link:hover {
+  background: var(--bg-elevated);
+}
+.saved-group-tab-title {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.saved-group-tab-url {
+  font-size: 0.75rem;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 /* ═══════════════════════════════════════════════════
    Settings & Errors

@@ -3,9 +3,9 @@
  * CRUD operations for groups, settings, and snapshots.
  */
 
-import { STORAGE_KEYS, DEFAULT_SETTINGS, CURRENT_SCHEMA_VERSION, UNGROUPED_ID } from './constants.js';
+import { STORAGE_KEYS, DEFAULT_SETTINGS, CURRENT_SCHEMA_VERSION } from './constants.js';
 
-const { GROUPS, SETTINGS, SNAPSHOTS, SCHEMA_VERSION } = STORAGE_KEYS;
+const { GROUPS, SETTINGS, SNAPSHOTS, SAVED_GROUPS, SCHEMA_VERSION } = STORAGE_KEYS;
 
 /* ─── helpers ─── */
 
@@ -33,6 +33,12 @@ export async function ensureSchema() {
       await setStore(GROUPS, []);
       await setStore(SETTINGS, { ...DEFAULT_SETTINGS });
       await setStore(SNAPSHOTS, []);
+      await setStore(SAVED_GROUPS, []);
+    } else {
+      const savedGroups = await getStore(SAVED_GROUPS, null);
+      if (savedGroups === null) {
+        await setStore(SAVED_GROUPS, []);
+      }
     }
     await setStore(SCHEMA_VERSION, CURRENT_SCHEMA_VERSION);
   }
@@ -85,6 +91,10 @@ export async function deleteGroup(groupId) {
   // Re-order
   groups.forEach((g, i) => (g.order = i));
   await setStore(GROUPS, groups);
+}
+
+export async function deleteAllGroups() {
+  await setStore(GROUPS, []);
 }
 
 export async function reorderGroups(orderedIds) {
@@ -177,4 +187,78 @@ export async function deleteSnapshot(snapshotId) {
   let snapshots = await getSnapshots();
   snapshots = snapshots.filter(s => s.id !== snapshotId);
   await setStore(SNAPSHOTS, snapshots);
+}
+
+/* ─── Saved groups ─── */
+
+export async function getSavedGroups() {
+  return getStore(SAVED_GROUPS, []);
+}
+
+export async function createSavedGroup(group, tabs) {
+  const savedGroups = await getSavedGroups();
+  const normalizedName = (group.name || '').trim().toLowerCase();
+  const savedGroup = {
+    id: generateId(),
+    sourceGroupId: group.id,
+    name: group.name,
+    color: group.color,
+    createdAt: group.createdAt || Date.now(),
+    savedAt: Date.now(),
+    tabs: tabs.map(t => ({
+      url: t.url,
+      title: t.title,
+      favIconUrl: t.favIconUrl,
+      pinned: Boolean(t.pinned),
+    })),
+  };
+
+  const existingIdx = savedGroups.findIndex(g => (g.name || '').trim().toLowerCase() === normalizedName);
+  if (existingIdx !== -1) {
+    savedGroup.id = savedGroups[existingIdx].id;
+    savedGroups.splice(existingIdx, 1);
+  }
+
+  savedGroups.unshift(savedGroup);
+  await setStore(SAVED_GROUPS, savedGroups);
+  return savedGroup;
+}
+
+export async function deleteSavedGroup(savedGroupId) {
+  let savedGroups = await getSavedGroups();
+  savedGroups = savedGroups.filter(g => g.id !== savedGroupId);
+  await setStore(SAVED_GROUPS, savedGroups);
+}
+
+/* ─── Backup / Restore ─── */
+
+export async function exportAppData() {
+  const backup = {
+    format: 'virtual-tab-groups-backup',
+    version: CURRENT_SCHEMA_VERSION,
+    exportedAt: Date.now(),
+    data: {
+      [GROUPS]: await getGroups(),
+      [SETTINGS]: await getSettings(),
+      [SNAPSHOTS]: await getSnapshots(),
+      [SAVED_GROUPS]: await getSavedGroups(),
+      [SCHEMA_VERSION]: CURRENT_SCHEMA_VERSION,
+    },
+  };
+  return backup;
+}
+
+export async function importAppData(backup) {
+  if (!backup || backup.format !== 'virtual-tab-groups-backup' || !backup.data) {
+    throw new Error('Invalid backup file.');
+  }
+
+  const data = backup.data;
+  await chrome.storage.local.set({
+    [GROUPS]: Array.isArray(data[GROUPS]) ? data[GROUPS] : [],
+    [SETTINGS]: { ...DEFAULT_SETTINGS, ...(data[SETTINGS] || {}) },
+    [SNAPSHOTS]: Array.isArray(data[SNAPSHOTS]) ? data[SNAPSHOTS] : [],
+    [SAVED_GROUPS]: Array.isArray(data[SAVED_GROUPS]) ? data[SAVED_GROUPS] : [],
+    [SCHEMA_VERSION]: CURRENT_SCHEMA_VERSION,
+  });
 }

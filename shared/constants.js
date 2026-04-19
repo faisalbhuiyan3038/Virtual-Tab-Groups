@@ -38,9 +38,10 @@ export const STORAGE_KEYS = {
   GROUPS: 'vtg_groups',
   SETTINGS: 'vtg_settings',
   SNAPSHOTS: 'vtg_snapshots',
+  SAVED_GROUPS: 'vtg_saved_groups',
   SCHEMA_VERSION: 'vtg_schema_version',
 };
 
-export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_SCHEMA_VERSION = 2;
 
 export const UNGROUPED_ID = '__ungrouped__';

@@ -1,13 +1,25 @@
-import { getSettings, updateSettings } from '../shared/storage.js';
+import { getSettings, updateSettings, exportAppData, importAppData } from '../shared/storage.js';
 import * as Raindrop from '../shared/raindrop.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
-  const settings = await getSettings();
+  await loadSettingsIntoForm();
+  toggleProviderSettings();
   
-  // Raindrop
-  document.getElementById('raindropTokenInput').value = settings.raindropApiKey || '';
+  document.getElementById('aiProviderSelect').addEventListener('change', toggleProviderSettings);
+  document.getElementById('btnSaveSettings').addEventListener('click', saveSettings);
+  document.getElementById('btnTestApi').addEventListener('click', testApiKey);
+  document.getElementById('btnTestAi').addEventListener('click', testAiConnection);
+  document.getElementById('btnExportData').addEventListener('click', exportData);
+  document.getElementById('btnImportData').addEventListener('click', () => {
+    document.getElementById('importFileInput').click();
+  });
+  document.getElementById('importFileInput').addEventListener('change', importData);
+});
 
-  // AI
+async function loadSettingsIntoForm() {
+  const settings = await getSettings();
+
+  document.getElementById('raindropTokenInput').value = settings.raindropApiKey || '';
   document.getElementById('aiProviderSelect').value = settings.aiProvider || 'openai';
   document.getElementById('openaiEndpointInput').value = settings.openaiEndpoint || 'https://api.openai.com/v1/chat/completions';
   document.getElementById('openaiApiKeyInput').value = settings.openaiApiKey || '';
@@ -16,14 +28,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('ollamaModelInput').value = settings.ollamaModel || 'llama3';
   document.getElementById('chkAiConsiderRaindrop').checked = settings.aiConsiderRaindrop ?? true;
   document.getElementById('chkDeleteLocalOnMerge').checked = settings.deleteLocalOnMerge ?? false;
-  
-  toggleProviderSettings();
-  
-  document.getElementById('aiProviderSelect').addEventListener('change', toggleProviderSettings);
-  document.getElementById('btnSaveSettings').addEventListener('click', saveSettings);
-  document.getElementById('btnTestApi').addEventListener('click', testApiKey);
-  document.getElementById('btnTestAi').addEventListener('click', testAiConnection);
-});
+}
 
 function toggleProviderSettings() {
   const provider = document.getElementById('aiProviderSelect').value;
@@ -112,4 +117,47 @@ async function saveSettings() {
   statusEl.classList.remove('hidden');
   
   setTimeout(() => statusEl.classList.add('hidden'), 3000);
+}
+
+async function exportData() {
+  try {
+    await saveSettingsSilently();
+    const backup = await exportAppData();
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+    a.href = url;
+    a.download = `virtual-tab-groups-backup-${timestamp}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showBackupStatus('Exported backup successfully.', 'success');
+  } catch (err) {
+    showBackupStatus(`Export failed: ${err.message}`, 'error');
+  }
+}
+
+async function importData(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+
+  try {
+    const text = await file.text();
+    const backup = JSON.parse(text);
+    await importAppData(backup);
+    await loadSettingsIntoForm();
+    toggleProviderSettings();
+    showBackupStatus('Imported backup successfully.', 'success');
+  } catch (err) {
+    showBackupStatus(`Import failed: ${err.message}`, 'error');
+  } finally {
+    event.target.value = '';
+  }
+}
+
+function showBackupStatus(message, type) {
+  const statusEl = document.getElementById('backupStatus');
+  statusEl.textContent = message;
+  statusEl.className = `status-msg ${type}`;
+  statusEl.classList.remove('hidden');
 }
