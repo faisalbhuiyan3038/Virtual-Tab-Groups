@@ -223,7 +223,18 @@ function createTabItem(tab) {
 /* ═══════════════════════════════════════════════════
    AI Formatting and Merging Logic
    ═══════════════════════════════════════════════════ */
-async function triggerAutoGroup() {
+function openAiPromptModal() {
+  const modal = document.getElementById('aiPromptModal');
+  const input = document.getElementById('aiCustomPromptInput');
+  input.value = '';
+  modal.classList.remove('hidden');
+  setTimeout(() => input.focus(), 100);
+}
+
+async function startAutoGroup() {
+  closeModal(document.getElementById('aiPromptModal'));
+  const customPrompt = document.getElementById('aiCustomPromptInput').value.trim();
+
   const btn = document.getElementById('btnAutoGroup');
   const icon = btn.innerHTML;
   btn.innerHTML = '<span class="spinner"></span>';
@@ -231,7 +242,7 @@ async function triggerAutoGroup() {
   showToast('Generating AI Groups... this may take a few seconds.');
   
   try {
-    const res = await msg('autoGroupTabs');
+    const res = await msg('autoGroupTabs', { customPrompt });
     if (res.error) throw new Error(res.error);
     showToast(`AI Grouping Complete! Created ${res.count} groups.`);
     await loadData();
@@ -1238,7 +1249,19 @@ function bindEvents() {
   });
 
   // Top bar actions
-  document.getElementById('btnAutoGroup').addEventListener('click', triggerAutoGroup);
+  document.getElementById('btnAutoGroup').addEventListener('click', openAiPromptModal);
+
+  // AI Prompt Modal
+  document.getElementById('btnAiPromptStart').addEventListener('click', startAutoGroup);
+  document.getElementById('btnAiPromptCancel').addEventListener('click', () => {
+    closeModal(document.getElementById('aiPromptModal'));
+  });
+  document.querySelector('#aiPromptModal .modal-close').addEventListener('click', () => {
+    closeModal(document.getElementById('aiPromptModal'));
+  });
+  document.querySelector('#aiPromptModal .modal-backdrop').addEventListener('click', () => {
+    closeModal(document.getElementById('aiPromptModal'));
+  });
 
   // Search
   document.getElementById('btnSearch').addEventListener('click', () => {

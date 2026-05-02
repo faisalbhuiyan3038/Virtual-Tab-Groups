@@ -300,7 +300,7 @@ async function restoreSavedGroup(savedGroupId) {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'autoGroupTabs') {
-    handleAutoGroupTabs().then(sendResponse).catch(err => sendResponse({ error: err.message }));
+    handleAutoGroupTabs(message.customPrompt).then(sendResponse).catch(err => sendResponse({ error: err.message }));
     return true;
   }
 
@@ -364,7 +364,7 @@ async function handleMessage(msg) {
 
     /* ── AI Features ── */
     case 'autoGroupTabs':
-      return handleAutoGroupTabs();
+      return handleAutoGroupTabs(msg.customPrompt);
 
     case 'mergeGroupsWithRaindrop':
       return handleMergeWithRaindrop();
@@ -445,7 +445,7 @@ async function handleMessage(msg) {
 
 /* ─── AI Feature Handlers ─── */
 
-async function handleAutoGroupTabs() {
+async function handleAutoGroupTabs(customPrompt = '') {
   const tabs = await chrome.tabs.query({});
   const settings = await getSettings();
   
@@ -470,7 +470,7 @@ async function handleAutoGroupTabs() {
     }
   }
 
-  const generatedCategories = await generateGroupings(tabs, settings, raindropFolders);
+  const generatedCategories = await generateGroupings(tabs, settings, raindropFolders, customPrompt);
 
   if (!generatedCategories || generatedCategories.length === 0) {
     return { success: true, count: 0 };

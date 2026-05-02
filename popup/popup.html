@@ -179,6 +179,25 @@
     </div>
   </div>
 
+  <!-- ─── AI Custom Prompt modal ─── -->
+  <div id="aiPromptModal" class="modal-overlay hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2>Auto Group Tabs</h2>
+        <button class="icon-btn modal-close" aria-label="Close">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <p style="margin-bottom: 12px; font-size: 14px; color: var(--text-secondary);">Optionally add custom instructions for the AI grouping:</p>
+      <textarea id="aiCustomPromptInput" class="modal-input" rows="3" placeholder="e.g. Group all shopping tabs together..." style="resize: vertical;"></textarea>
+      <div class="modal-actions" style="margin-top: 16px;">
+        <button id="btnAiPromptCancel" class="secondary-btn">Cancel</button>
+        <button id="btnAiPromptStart" class="primary-btn">Group Tabs</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ─── New / Edit group modal ─── -->
   <div id="groupEditModal" class="modal-overlay hidden">
     <div class="modal-backdrop"></div>
