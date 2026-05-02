@@ -2,12 +2,12 @@
  * Virtual Tab Groups — AI Grouping Module
  */
 
-export async function generateGroupings(tabs, settings, raindropFolders = []) {
+export async function generateGroupings(tabs, settings, raindropFolders = [], customPrompt = '') {
   if (!tabs || tabs.length === 0) return [];
 
   // Group instructions: we omit singlets internally, or the AI can just skip them. 
   // We specify that singlets should ideally be skipped or left out of groups.
-  const prompt = constructPrompt(tabs, raindropFolders);
+  const prompt = constructPrompt(tabs, raindropFolders, settings.aiSystemPrompt, customPrompt);
 
   let jsonResponse = '';
 
@@ -27,15 +27,21 @@ export async function generateGroupings(tabs, settings, raindropFolders = []) {
   return parsed.categories.filter(c => c.tabIds && c.tabIds.length > 1);
 }
 
-function constructPrompt(tabs, raindropFolders) {
+function constructPrompt(tabs, raindropFolders, aiSystemPrompt, customPrompt) {
   const tabsContext = tabs.map(t => ({ id: t.id, title: t.title, url: t.url }));
   const tabsJson = JSON.stringify(tabsContext, null, 2);
   
-  let instructions = `You are a logical tab grouping assistant. Here is a list of my open browser tabs:
-${tabsJson}
+  const defaultSystemPrompt = 'You are a logical tab grouping assistant. Analyze the URLs and titles. Group them into logical categories based on topic, website, or task. If a tab is entirely unrelated to any other tab (a singleton), DO NOT put it into a group.';
+  const baseSystemPrompt = aiSystemPrompt || defaultSystemPrompt;
 
-Analyze the URLs and titles. Group them into logical categories based on topic, website, or task.
-If a tab is entirely unrelated to any other tab (a singleton), DO NOT put it into a group.`;
+  let instructions = `${baseSystemPrompt}
+
+Here is a list of my open browser tabs:
+${tabsJson}`;
+
+  if (customPrompt && customPrompt.trim().length > 0) {
+    instructions += `\n\nADDITIONAL USER INSTRUCTIONS:\n${customPrompt.trim()}`;
+  }
 
   if (raindropFolders && raindropFolders.length > 0) {
     const folderNames = raindropFolders.map(f => f.title).join(', ');

@@ -27,6 +27,7 @@ async function loadSettingsIntoForm() {
   document.getElementById('ollamaEndpointInput').value = settings.ollamaEndpoint || 'http://localhost:11434';
   document.getElementById('ollamaModelInput').value = settings.ollamaModel || 'llama3';
   document.getElementById('chkAiConsiderRaindrop').checked = settings.aiConsiderRaindrop ?? true;
+  document.getElementById('aiSystemPromptInput').value = settings.aiSystemPrompt || 'You are a logical tab grouping assistant. Analyze the URLs and titles. Group them into logical categories based on topic, website, or task. If a tab is entirely unrelated to any other tab (a singleton), DO NOT put it into a group.';
   document.getElementById('chkDeleteLocalOnMerge').checked = settings.deleteLocalOnMerge ?? false;
 }
 
@@ -103,6 +104,7 @@ async function saveSettingsSilently() {
     ollamaEndpoint: document.getElementById('ollamaEndpointInput').value.trim(),
     ollamaModel: document.getElementById('ollamaModelInput').value.trim(),
     aiConsiderRaindrop: document.getElementById('chkAiConsiderRaindrop').checked,
+    aiSystemPrompt: document.getElementById('aiSystemPromptInput').value.trim(),
     deleteLocalOnMerge: document.getElementById('chkDeleteLocalOnMerge').checked
   };
   await updateSettings(updates);

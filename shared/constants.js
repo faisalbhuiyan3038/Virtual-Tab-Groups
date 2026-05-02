@@ -29,6 +29,7 @@ export const DEFAULT_SETTINGS = {
   ollamaEndpoint: 'http://localhost:11434',
   ollamaModel: 'llama3',
   aiConsiderRaindrop: true,    // Use raindrop folders as prompt hints
+  aiSystemPrompt: 'You are a logical tab grouping assistant. Analyze the URLs and titles. Group them into logical categories based on topic, website, or task. If a tab is entirely unrelated to any other tab (a singleton), DO NOT put it into a group.',
 
   // Merging Settings
   deleteLocalOnMerge: false,   // Delete local groups after saving to Raindrop
