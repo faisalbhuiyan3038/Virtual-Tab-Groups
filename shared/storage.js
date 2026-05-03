@@ -35,6 +35,8 @@ export async function ensureSchema() {
       await setStore(SNAPSHOTS, []);
       await setStore(SAVED_GROUPS, []);
     } else {
+      const settings = await getStore(SETTINGS, {});
+      await setStore(SETTINGS, { ...DEFAULT_SETTINGS, ...settings });
       const savedGroups = await getStore(SAVED_GROUPS, null);
       if (savedGroups === null) {
         await setStore(SAVED_GROUPS, []);
@@ -151,7 +153,8 @@ export async function getUngroupedTabIds(allTabIds) {
 /* ─── Settings ─── */
 
 export async function getSettings() {
-  return getStore(SETTINGS, { ...DEFAULT_SETTINGS });
+  const settings = await getStore(SETTINGS, { ...DEFAULT_SETTINGS });
+  return { ...DEFAULT_SETTINGS, ...settings };
 }
 
 export async function updateSettings(updates) {

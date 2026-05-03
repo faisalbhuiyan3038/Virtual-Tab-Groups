@@ -179,6 +179,24 @@
     </div>
   </div>
 
+  <div id="autoGroupModal" class="modal-overlay hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2>Auto Group Tabs</h2>
+        <button class="icon-btn modal-close" aria-label="Close">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <textarea id="autoGroupInstructionsInput" class="modal-input modal-textarea" rows="6" placeholder="Optional extra instructions for this AI grouping run."></textarea>
+      <p class="settings-help">Leave empty to use only the saved system prompt and Raindrop hints.</p>
+      <div class="modal-actions">
+        <button id="btnAutoGroupCancel" class="secondary-btn">Cancel</button>
+        <button id="btnAutoGroupSubmit" class="primary-btn">Group tabs</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ─── New / Edit group modal ─── -->
   <div id="groupEditModal" class="modal-overlay hidden">
     <div class="modal-backdrop"></div>

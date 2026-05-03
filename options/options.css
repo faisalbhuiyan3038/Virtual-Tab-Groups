@@ -61,7 +61,8 @@ label {
 
 input[type="text"],
 input[type="password"],
-select {
+select,
+textarea {
   width: 100%;
   box-sizing: border-box;
   padding: 10px;
@@ -73,7 +74,14 @@ select {
   font-size: 14px;
 }
 
-input:focus, select:focus {
+textarea {
+  resize: vertical;
+  min-height: 96px;
+  font-family: inherit;
+  line-height: 1.45;
+}
+
+input:focus, select:focus, textarea:focus {
   outline: none;
   border-color: var(--primary);
 }

@@ -300,7 +300,7 @@ async function restoreSavedGroup(savedGroupId) {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'autoGroupTabs') {
-    handleAutoGroupTabs().then(sendResponse).catch(err => sendResponse({ error: err.message }));
+    handleAutoGroupTabs(message.customInstructions).then(sendResponse).catch(err => sendResponse({ error: err.message }));
     return true;
   }
 
@@ -364,10 +364,10 @@ async function handleMessage(msg) {
 
     /* ── AI Features ── */
     case 'autoGroupTabs':
-      return handleAutoGroupTabs();
+      return handleAutoGroupTabs(msg.customInstructions);
 
     case 'mergeGroupsWithRaindrop':
-      return handleMergeWithRaindrop();
+      return handleMergeWithRaindrop(msg.groupIds);
 
     /* ── Bookmarks (Raindrop) ── */
     case 'saveToBookmarks':
@@ -445,7 +445,7 @@ async function handleMessage(msg) {
 
 /* ─── AI Feature Handlers ─── */
 
-async function handleAutoGroupTabs() {
+async function handleAutoGroupTabs(customInstructions = '') {
   const tabs = await chrome.tabs.query({});
   const settings = await getSettings();
   
@@ -470,7 +470,7 @@ async function handleAutoGroupTabs() {
     }
   }
 
-  const generatedCategories = await generateGroupings(tabs, settings, raindropFolders);
+  const generatedCategories = await generateGroupings(tabs, settings, raindropFolders, customInstructions);
 
   if (!generatedCategories || generatedCategories.length === 0) {
     return { success: true, count: 0 };
@@ -490,13 +490,16 @@ async function handleAutoGroupTabs() {
   return { success: true, count: generatedCategories.length };
 }
 
-async function handleMergeWithRaindrop() {
+async function handleMergeWithRaindrop(groupIds = null) {
   const settings = await getSettings();
   if (!settings.raindropApiKey) {
     throw new Error('Raindrop API key is required');
   }
 
-  const groups = await getGroups();
+  const allGroups = await getGroups();
+  const groups = Array.isArray(groupIds) && groupIds.length > 0
+    ? allGroups.filter(group => groupIds.includes(group.id))
+    : allGroups;
   if (groups.length === 0) {
     return { success: false, error: 'No virtual tab groups to merge' };
   }

@@ -52,6 +52,14 @@
         <label class="checkbox-label" style="display:flex;align-items:center;margin-top:16px;">
           <input type="checkbox" id="chkAiConsiderRaindrop" style="margin-right:8px;"/> Use Raindrop folders as hints
         </label>
+
+        <label for="autoGroupCustomInstructionsInput">Default Auto-Group Instructions</label>
+        <textarea id="autoGroupCustomInstructionsInput" rows="4" placeholder="Optional extra instructions to append when auto-grouping tabs."></textarea>
+        <p class="help-text">These are prefilled in the popup before each AI grouping run and can be changed there.</p>
+
+        <label for="aiSystemPromptInput">System Prompt Template</label>
+        <textarea id="aiSystemPromptInput" rows="12" placeholder="Customize the AI grouping system prompt template."></textarea>
+        <p class="help-text">Available placeholders: <code>{tabsJson}</code> and <code>{raindropFoldersInstruction}</code>. The JSON output instructions are appended automatically.</p>
         
         <div style="margin-top: 16px;">
           <button id="btnTestAi" class="secondary-btn">Test AI Connection</button>

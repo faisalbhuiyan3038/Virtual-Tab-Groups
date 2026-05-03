@@ -224,6 +224,13 @@ function createTabItem(tab) {
    AI Formatting and Merging Logic
    ═══════════════════════════════════════════════════ */
 async function triggerAutoGroup() {
+  const customInstructions = document.getElementById('autoGroupInstructionsInput')?.value || '';
+  closeModal(document.getElementById('autoGroupModal'));
+  await msg('updateSettings', {
+    updates: { autoGroupCustomInstructions: customInstructions }
+  });
+  state.settings.autoGroupCustomInstructions = customInstructions;
+
   const btn = document.getElementById('btnAutoGroup');
   const icon = btn.innerHTML;
   btn.innerHTML = '<span class="spinner"></span>';
@@ -231,7 +238,7 @@ async function triggerAutoGroup() {
   showToast('Generating AI Groups... this may take a few seconds.');
   
   try {
-    const res = await msg('autoGroupTabs');
+    const res = await msg('autoGroupTabs', { customInstructions });
     if (res.error) throw new Error(res.error);
     showToast(`AI Grouping Complete! Created ${res.count} groups.`);
     await loadData();
@@ -244,20 +251,33 @@ async function triggerAutoGroup() {
   }
 }
 
+function openAutoGroupModal() {
+  const modal = document.getElementById('autoGroupModal');
+  const input = document.getElementById('autoGroupInstructionsInput');
+  input.value = state.settings.autoGroupCustomInstructions || '';
+  modal.classList.remove('hidden');
+  setTimeout(() => input.focus(), 100);
+}
+
 async function triggerMergeRaindrop() {
   closeAllOverlays();
   showConfirm('Merge all tab groups to corresponding Raindrop folders? (This attempts to match by name, creating new ones if needed, and ignores duplicates).', async () => {
-    showToast('Merging... Please wait.');
-    try {
-      const res = await msg('mergeGroupsWithRaindrop');
-      if (res.error) throw new Error(res.error);
-      showToast(`Successfully merged ${res.count} groups to Raindrop!`);
-      await loadData();
-      renderTabs();
-    } catch (err) {
-      showToast(`Merge Failed: ${err.message}`, true);
-    }
+    await mergeGroupsToRaindrop();
   });
+}
+
+async function mergeGroupsToRaindrop(groupIds = null, successLabel = 'groups') {
+  showToast('Merging... Please wait.');
+  try {
+    const res = await msg('mergeGroupsWithRaindrop', { groupIds });
+    if (res.error) throw new Error(res.error);
+    const noun = res.count === 1 ? 'group' : successLabel;
+    showToast(`Successfully merged ${res.count} ${noun} to Raindrop!`);
+    await loadData();
+    renderTabs();
+  } catch (err) {
+    showToast(`Merge Failed: ${err.message}`, true);
+  }
 }
 
 async function onTabClick(tab, el) {
@@ -397,6 +417,10 @@ function showGroupContextMenu(group, event) {
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M9 11h6"/><path d="M12 8v6"/></svg>
       Save and close group
     </button>
+    <button class="menu-item" data-action="mergeGroupRaindrop">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+      Merge to Raindrop
+    </button>
     ${!isFirefox ? `<button class="menu-item" data-action="saveGroupLocal">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg>
       Save to Local Bookmarks
@@ -454,6 +478,11 @@ function showGroupContextMenu(group, event) {
           renderTabs();
           renderSavedGroups();
           showToast(`Saved "${group.name}" and closed ${result.closedCount} tabs`);
+        });
+        break;
+      case 'mergeGroupRaindrop':
+        showConfirm(`Merge group "${group.name}" to the matching Raindrop folder?`, async () => {
+          await mergeGroupsToRaindrop([group.id], 'group');
         });
         break;
       case 'selectGroupTabs':
@@ -1168,9 +1197,10 @@ function showConfirm(message, onConfirm) {
    Toast
    ═══════════════════════════════════════════════════ */
 let toastTimer;
-function showToast(message) {
+function showToast(message, isError = false) {
   const toast = document.getElementById('toast');
   toast.textContent = message;
+  toast.classList.toggle('error', Boolean(isError));
   toast.classList.remove('hidden');
   toast.classList.add('visible');
   clearTimeout(toastTimer);
@@ -1238,7 +1268,7 @@ function bindEvents() {
   });
 
   // Top bar actions
-  document.getElementById('btnAutoGroup').addEventListener('click', triggerAutoGroup);
+  document.getElementById('btnAutoGroup').addEventListener('click', openAutoGroupModal);
 
   // Search
   document.getElementById('btnSearch').addEventListener('click', () => {
@@ -1366,6 +1396,23 @@ function bindEvents() {
   });
   document.querySelector('#groupPickerModal .modal-backdrop').addEventListener('click', () => {
     closeModal(document.getElementById('groupPickerModal'));
+  });
+
+  // Auto group modal
+  document.getElementById('btnAutoGroupSubmit').addEventListener('click', triggerAutoGroup);
+  document.getElementById('btnAutoGroupCancel').addEventListener('click', () => {
+    closeModal(document.getElementById('autoGroupModal'));
+  });
+  document.querySelector('#autoGroupModal .modal-close').addEventListener('click', () => {
+    closeModal(document.getElementById('autoGroupModal'));
+  });
+  document.querySelector('#autoGroupModal .modal-backdrop').addEventListener('click', () => {
+    closeModal(document.getElementById('autoGroupModal'));
+  });
+  document.getElementById('autoGroupInstructionsInput').addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      triggerAutoGroup();
+    }
   });
 
   // Group edit modal

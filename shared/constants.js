@@ -29,10 +29,19 @@ export const DEFAULT_SETTINGS = {
   ollamaEndpoint: 'http://localhost:11434',
   ollamaModel: 'llama3',
   aiConsiderRaindrop: true,    // Use raindrop folders as prompt hints
+  aiSystemPrompt: '',
+  autoGroupCustomInstructions: '',
 
   // Merging Settings
   deleteLocalOnMerge: false,   // Delete local groups after saving to Raindrop
 };
+
+export const DEFAULT_AI_SYSTEM_PROMPT = `You are a logical tab grouping assistant. Here is a list of my open browser tabs:
+{tabsJson}
+
+Analyze the URLs and titles. Group them into logical categories based on topic, website, or task.
+If a tab is entirely unrelated to any other tab (a singleton), DO NOT put it into a group.
+{raindropFoldersInstruction}`;
 
 export const STORAGE_KEYS = {
   GROUPS: 'vtg_groups',
@@ -42,6 +51,6 @@ export const STORAGE_KEYS = {
   SCHEMA_VERSION: 'vtg_schema_version',
 };
 
-export const CURRENT_SCHEMA_VERSION = 2;
+export const CURRENT_SCHEMA_VERSION = 3;
 
 export const UNGROUPED_ID = '__ungrouped__';

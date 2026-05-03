@@ -27,6 +27,8 @@ async function loadSettingsIntoForm() {
   document.getElementById('ollamaEndpointInput').value = settings.ollamaEndpoint || 'http://localhost:11434';
   document.getElementById('ollamaModelInput').value = settings.ollamaModel || 'llama3';
   document.getElementById('chkAiConsiderRaindrop').checked = settings.aiConsiderRaindrop ?? true;
+  document.getElementById('autoGroupCustomInstructionsInput').value = settings.autoGroupCustomInstructions || '';
+  document.getElementById('aiSystemPromptInput').value = settings.aiSystemPrompt || '';
   document.getElementById('chkDeleteLocalOnMerge').checked = settings.deleteLocalOnMerge ?? false;
 }
 
@@ -103,6 +105,8 @@ async function saveSettingsSilently() {
     ollamaEndpoint: document.getElementById('ollamaEndpointInput').value.trim(),
     ollamaModel: document.getElementById('ollamaModelInput').value.trim(),
     aiConsiderRaindrop: document.getElementById('chkAiConsiderRaindrop').checked,
+    autoGroupCustomInstructions: document.getElementById('autoGroupCustomInstructionsInput').value,
+    aiSystemPrompt: document.getElementById('aiSystemPromptInput').value,
     deleteLocalOnMerge: document.getElementById('chkDeleteLocalOnMerge').checked
   };
   await updateSettings(updates);
